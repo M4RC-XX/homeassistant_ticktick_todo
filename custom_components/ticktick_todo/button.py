@@ -1,4 +1,4 @@
-"""Button platform for TickTick Habit Check-Ins."""
+"""Button platform for TickTick manual sync and Habit Check-Ins."""
 
 from __future__ import annotations
 
@@ -6,13 +6,11 @@ from typing import Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import TickTickConfigEntry
-from .const import DOMAIN
 from .coordinator import TickTickDataUpdateCoordinator
+from .entity import TickTickEntity, TickTickHabitEntity
 
 
 async def async_setup_entry(
@@ -20,9 +18,14 @@ async def async_setup_entry(
     entry: TickTickConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up TickTick Habit check-in button entities."""
+    """Set up TickTick sync and Habit check-in button entities."""
     coordinator = entry.runtime_data
     known_habits: set[str] = set()
+
+    # Always add a manual refresh button for this TickTick account
+    async_add_entities(
+        [TickTickRefreshButton(coordinator=coordinator, entry_id=entry.entry_id)]
+    )
 
     @callback
     def _async_add_new_habit_buttons() -> None:
@@ -52,13 +55,29 @@ async def async_setup_entry(
     )
 
 
-class TickTickHabitCheckInButton(
-    CoordinatorEntity[TickTickDataUpdateCoordinator], ButtonEntity
-):
+class TickTickRefreshButton(TickTickEntity, ButtonEntity):
+    """Button entity to trigger an immediate full sync with TickTick."""
+
+    _attr_translation_key = "refresh"
+
+    def __init__(
+        self,
+        coordinator: TickTickDataUpdateCoordinator,
+        entry_id: str,
+    ) -> None:
+        """Initialize the TickTick manual refresh button."""
+        super().__init__(coordinator, entry_id)
+        self._attr_unique_id = f"ticktick_refresh_{entry_id}"
+
+    async def async_press(self) -> None:
+        """Trigger a full refresh of all TickTick projects and habits."""
+        await self.coordinator.async_request_refresh()
+
+
+class TickTickHabitCheckInButton(TickTickHabitEntity, ButtonEntity):
     """Button entity to check in or add one step to a TickTick Habit."""
 
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:plus-circle-outline"
+    _attr_translation_key = "habit_checkin"
 
     def __init__(
         self,
@@ -68,27 +87,8 @@ class TickTickHabitCheckInButton(
         entry_id: str,
     ) -> None:
         """Initialize the TickTick Habit check-in button."""
-        super().__init__(coordinator)
-        self._habit_id = habit_id
-        habit_name = habit_info.get("habit", {}).get("name", habit_id)
-        self._attr_name = f"Habit Check-In: {habit_name}"
+        super().__init__(coordinator, habit_info, habit_id, entry_id)
         self._attr_unique_id = f"ticktick_habit_button_{habit_id}_{entry_id}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name="TickTick",
-            manufacturer="TickTick",
-            model="API Integration",
-        )
-
-    @property
-    def _habit_info(self) -> dict[str, Any]:
-        """Return current habit info from the coordinator."""
-        return self.coordinator.habits.get(self._habit_id, {})
-
-    @property
-    def available(self) -> bool:
-        """Return True if entity is available."""
-        return super().available and self._habit_id in self.coordinator.habits
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

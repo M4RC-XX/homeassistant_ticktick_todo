@@ -12,9 +12,33 @@
     "abort": {
       "already_configured": "Account is already configured",
       "already_in_progress": "Config flow is already in progress",
-      "oauth_error": "Received invalid OAuth data.",
+      "authorize_url_timeout": "Timeout generating authorize URL.",
       "missing_configuration": "The component is not configured. Please follow the documentation.",
-      "reauth_successful": "Re-authentication was successful"
+      "missing_credentials": "The integration requires application credentials.",
+      "no_url_available": "No URL available. For information about this error, check the help section.",
+      "oauth_error": "Received invalid OAuth data.",
+      "oauth_failed": "Error while obtaining access token.",
+      "oauth_timeout": "Timeout resolving OAuth token.",
+      "oauth_unauthorized": "OAuth authorization error while obtaining access token.",
+      "reauth_account_mismatch": "The authenticated account does not match the existing TickTick configuration.",
+      "reauth_successful": "Re-authentication was successful",
+      "user_rejected_authorize": "Account linking rejected: {error}"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "TickTick To-Do options",
+        "description": "Configure how often Home Assistant polls TickTick and whether Habits should be synchronized.",
+        "data": {
+          "update_interval": "Update interval (seconds)",
+          "enable_habits": "Synchronize TickTick Habits"
+        },
+        "data_description": {
+          "update_interval": "Polling interval in seconds (30–3600). Increase this value if you have many projects to reduce API calls.",
+          "enable_habits": "Disable this if you do not use TickTick Habits or if your API token does not have access to habits."
+        }
+      }
     }
   },
   "application_credentials": {
@@ -25,6 +49,24 @@
       "inbox": {
         "name": "Inbox"
       }
+    },
+    "switch": {
+      "habit": {
+        "name": "Habit: {habit_name}"
+      }
+    },
+    "number": {
+      "habit_progress": {
+        "name": "Habit Progress: {habit_name}"
+      }
+    },
+    "button": {
+      "habit_checkin": {
+        "name": "Habit Check-In: {habit_name}"
+      },
+      "refresh": {
+        "name": "Sync now"
+      }
     }
   },
   "services": {
@@ -32,13 +74,9 @@
       "name": "Habit check-in",
       "description": "Check in a TickTick Habit or manually add/set time or progress towards a habit's daily goal.",
       "fields": {
-        "entity_id": {
-          "name": "Habit entity",
-          "description": "Select a TickTick Habit switch, number, or button entity."
-        },
         "habit_id": {
           "name": "Habit ID or Name",
-          "description": "The TickTick Habit ID or exact name (e.g. 'Read'). Optional if an entity is selected."
+          "description": "The TickTick Habit ID or exact name (e.g. 'Read'). Optional if a target entity is selected."
         },
         "add_value": {
           "name": "Add value / time",
@@ -53,6 +91,38 @@
           "description": "Date for the check-in (defaults to today)."
         }
       }
+    }
+  },
+  "exceptions": {
+    "no_active_config": {
+      "message": "No active TickTick configuration found."
+    },
+    "mutually_exclusive_values": {
+      "message": "Specify either 'value' or 'add_value', not both."
+    },
+    "invalid_habit_entity": {
+      "message": "Entity '{entity_id}' is not a valid TickTick Habit entity."
+    },
+    "missing_habit_target": {
+      "message": "Please select a TickTick Habit target entity or specify 'habit_id'."
+    },
+    "habit_not_found": {
+      "message": "TickTick habit '{habit}' was not found (use the exact habit name or ID)."
+    },
+    "habit_checkin_failed": {
+      "message": "Failed to check in TickTick habit '{habit}': {error}"
+    },
+    "missing_task_uid": {
+      "message": "Cannot update a TickTick task without a UID."
+    },
+    "task_create_failed": {
+      "message": "Failed to create TickTick task '{summary}': {error}"
+    },
+    "task_update_failed": {
+      "message": "Failed to update TickTick task '{summary}': {error}"
+    },
+    "task_delete_failed": {
+      "message": "Failed to delete TickTick task(s): {error}"
     }
   }
 }

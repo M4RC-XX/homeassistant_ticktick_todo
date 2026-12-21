@@ -1,0 +1,37 @@
+name: Build & Attach HACS Release Zip
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to attach ticktick_todo.zip to (optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-zip:
+    name: Package ticktick_todo.zip
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Create HACS zip archive
+        run: |
+          cd custom_components/ticktick_todo
+          zip -r ../../ticktick_todo.zip . -x "*/__pycache__/*" "*.pyc" "*.DS_Store"
+          cd ../..
+          unzip -l ticktick_todo.zip
+
+      - name: Upload ticktick_todo.zip to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+          files: ticktick_todo.zip

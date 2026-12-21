@@ -12,9 +12,33 @@
     "abort": {
       "already_configured": "Dieses Konto ist bereits konfiguriert",
       "already_in_progress": "Konfiguration läuft bereits",
-      "oauth_error": "Ungültige OAuth-Daten erhalten.",
+      "authorize_url_timeout": "Zeitüberschreitung beim Erstellen der Autorisierungs-URL.",
       "missing_configuration": "Die Komponente ist nicht konfiguriert. Bitte folge der Dokumentation.",
-      "reauth_successful": "Erneute Authentifizierung war erfolgreich"
+      "missing_credentials": "Die Integration benötigt Anmeldedaten für Anwendungen.",
+      "no_url_available": "Keine URL verfügbar. Informationen zu diesem Fehler findest du in der Hilfe.",
+      "oauth_error": "Ungültige OAuth-Daten erhalten.",
+      "oauth_failed": "Fehler beim Abrufen des Zugriffstokens.",
+      "oauth_timeout": "Zeitüberschreitung beim Abrufen des OAuth-Tokens.",
+      "oauth_unauthorized": "OAuth-Autorisierungsfehler beim Abrufen des Zugriffstokens.",
+      "reauth_account_mismatch": "Das authentifizierte Konto stimmt nicht mit der bestehenden TickTick-Konfiguration überein.",
+      "reauth_successful": "Erneute Authentifizierung war erfolgreich",
+      "user_rejected_authorize": "Kontoverknüpfung abgelehnt: {error}"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "TickTick To-Do Optionen",
+        "description": "Lege fest, wie oft Home Assistant Daten von TickTick abruft und ob Habits synchronisiert werden sollen.",
+        "data": {
+          "update_interval": "Aktualisierungsintervall (Sekunden)",
+          "enable_habits": "TickTick-Habits synchronisieren"
+        },
+        "data_description": {
+          "update_interval": "Abrufintervall in Sekunden (30–3600). Bei vielen Projekten reduziert ein höherer Wert die API-Anfragen.",
+          "enable_habits": "Deaktiviere diese Option, wenn du keine TickTick-Habits nutzt oder dein API-Token keinen Zugriff darauf hat."
+        }
+      }
     }
   },
   "application_credentials": {
@@ -25,6 +49,24 @@
       "inbox": {
         "name": "Posteingang"
       }
+    },
+    "switch": {
+      "habit": {
+        "name": "Habit: {habit_name}"
+      }
+    },
+    "number": {
+      "habit_progress": {
+        "name": "Habit-Fortschritt: {habit_name}"
+      }
+    },
+    "button": {
+      "habit_checkin": {
+        "name": "Habit-Check-in: {habit_name}"
+      },
+      "refresh": {
+        "name": "Jetzt synchronisieren"
+      }
     }
   },
   "services": {
@@ -32,13 +74,9 @@
       "name": "Habit einchecken",
       "description": "Checkt ein TickTick-Habit ein oder fügt manuell Zeit/Fortschritt zum Tagesziel hinzu.",
       "fields": {
-        "entity_id": {
-          "name": "Habit-Entität",
-          "description": "Wähle eine TickTick-Habit Switch-, Number- oder Button-Entität."
-        },
         "habit_id": {
           "name": "Habit-ID oder Name",
-          "description": "Die TickTick Habit-ID oder der genaue Name (z. B. 'Lesen'). Optional, wenn oben eine Entität gewählt wurde."
+          "description": "Die TickTick Habit-ID oder der genaue Name (z. B. 'Lesen'). Optional, wenn oben eine Ziel-Entität gewählt wurde."
         },
         "add_value": {
           "name": "Wert / Zeit addieren",
@@ -53,6 +91,38 @@
           "description": "Datum für den Check-in (Standard: heute)."
         }
       }
+    }
+  },
+  "exceptions": {
+    "no_active_config": {
+      "message": "Keine aktive TickTick-Konfiguration gefunden."
+    },
+    "mutually_exclusive_values": {
+      "message": "Bitte gib entweder 'value' oder 'add_value' an, nicht beides gleichzeitig."
+    },
+    "invalid_habit_entity": {
+      "message": "Die Entität '{entity_id}' ist keine gültige TickTick-Habit-Entität."
+    },
+    "missing_habit_target": {
+      "message": "Bitte wähle eine TickTick-Habit-Entität als Ziel oder gib 'habit_id' an."
+    },
+    "habit_not_found": {
+      "message": "Das TickTick-Habit '{habit}' wurde nicht gefunden (verwende den genauen Habit-Namen oder die ID)."
+    },
+    "habit_checkin_failed": {
+      "message": "Check-in für das TickTick-Habit '{habit}' fehlgeschlagen: {error}"
+    },
+    "missing_task_uid": {
+      "message": "Eine TickTick-Aufgabe ohne UID kann nicht aktualisiert werden."
+    },
+    "task_create_failed": {
+      "message": "TickTick-Aufgabe '{summary}' konnte nicht erstellt werden: {error}"
+    },
+    "task_update_failed": {
+      "message": "TickTick-Aufgabe '{summary}' konnte nicht aktualisiert werden: {error}"
+    },
+    "task_delete_failed": {
+      "message": "TickTick-Aufgabe(n) konnten nicht gelöscht werden: {error}"
     }
   }
 }

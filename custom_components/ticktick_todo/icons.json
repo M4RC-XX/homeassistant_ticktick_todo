@@ -1,0 +1,35 @@
+{
+  "entity": {
+    "todo": {
+      "inbox": {
+        "default": "mdi:inbox"
+      }
+    },
+    "switch": {
+      "habit": {
+        "default": "mdi:checkbox-blank-circle-outline",
+        "state": {
+          "on": "mdi:checkbox-marked-circle-outline"
+        }
+      }
+    },
+    "number": {
+      "habit_progress": {
+        "default": "mdi:counter"
+      }
+    },
+    "button": {
+      "habit_checkin": {
+        "default": "mdi:plus-circle-outline"
+      },
+      "refresh": {
+        "default": "mdi:refresh"
+      }
+    }
+  },
+  "services": {
+    "habit_checkin": {
+      "service": "mdi:calendar-check"
+    }
+  }
+}

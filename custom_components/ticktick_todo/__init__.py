@@ -2,28 +2,24 @@
 
 from __future__ import annotations
 
-import logging
-
-import voluptuous as vol
+import aiohttp
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import ATTR_ENTITY_ID, Platform
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import config_entry_oauth2_flow, config_validation as cv
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import (
+    config_entry_oauth2_flow,
+    config_validation as cv,
+)
+from homeassistant.helpers.typing import ConfigType
 
 from .api import TickTickApiClient
-from .const import (
-    ATTR_ADD_VALUE,
-    ATTR_DATE,
-    ATTR_HABIT_ID,
-    ATTR_VALUE,
-    DOMAIN,
-    SERVICE_HABIT_CHECKIN,
-)
+from .config_flow import HAS_OPTIONS_FLOW_WITH_RELOAD
+from .const import DOMAIN
 from .coordinator import TickTickDataUpdateCoordinator
+from .services import async_setup_services
 
-_LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [
     Platform.TODO,
     Platform.SWITCH,
@@ -31,78 +27,22 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
 ]
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 type TickTickConfigEntry = ConfigEntry[TickTickDataUpdateCoordinator]
 
-SERVICE_HABIT_CHECKIN_SCHEMA = vol.Schema(
-    {
-        vol.Optional(ATTR_ENTITY_ID): cv.comp_entity_ids,
-        vol.Optional(ATTR_HABIT_ID): cv.string,
-        vol.Optional(ATTR_VALUE): vol.Coerce(float),
-        vol.Optional(ATTR_ADD_VALUE): vol.Coerce(float),
-        vol.Optional(ATTR_DATE): cv.date,
-    }
-)
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the TickTick To-Do integration."""
+    async_setup_services(hass)
+    return True
 
 
-def _async_register_services(hass: HomeAssistant) -> None:
-    """Register custom services for the TickTick integration."""
-    if hass.services.has_service(DOMAIN, SERVICE_HABIT_CHECKIN):
-        return
-
-    async def _async_handle_habit_checkin(call: ServiceCall) -> None:
-        """Handle the ticktick_todo.habit_checkin service call."""
-        coordinators: list[TickTickDataUpdateCoordinator] = list(
-            hass.data.get(DOMAIN, {}).values()
-        )
-        if not coordinators:
-            raise HomeAssistantError("No active TickTick configuration found")
-
-        value: float | None = call.data.get(ATTR_VALUE)
-        add_value: float | None = call.data.get(ATTR_ADD_VALUE)
-        target_date = call.data.get(ATTR_DATE)
-
-        target_habits: list[str] = []
-        if habit_id_arg := call.data.get(ATTR_HABIT_ID):
-            target_habits.append(str(habit_id_arg))
-
-        if entity_ids := call.data.get(ATTR_ENTITY_ID):
-            for entity_id in entity_ids:
-                state = hass.states.get(entity_id)
-                if state and (h_id := state.attributes.get("habit_id")):
-                    target_habits.append(str(h_id))
-                else:
-                    raise HomeAssistantError(
-                        f"Entity '{entity_id}' is not a valid TickTick Habit entity"
-                    )
-
-        if not target_habits:
-            raise HomeAssistantError(
-                "Please specify either 'entity_id' or 'habit_id' for habit_checkin"
-            )
-
-        for target in target_habits:
-            matched_coordinator: TickTickDataUpdateCoordinator | None = None
-            for coord in coordinators:
-                if coord.resolve_habit_id(target) is not None:
-                    matched_coordinator = coord
-                    break
-
-            if matched_coordinator is None:
-                matched_coordinator = coordinators[0]
-
-            await matched_coordinator.async_checkin_habit(
-                target,
-                value=value,
-                add_value=add_value,
-                target_date=target_date,
-            )
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_HABIT_CHECKIN,
-        _async_handle_habit_checkin,
-        schema=SERVICE_HABIT_CHECKIN_SCHEMA,
-    )
+async def _async_update_listener(
+    hass: HomeAssistant, entry: TickTickConfigEntry
+) -> None:
+    """Reload config entry when options change (fallback for HA < 2025.8)."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_setup_entry(
@@ -118,15 +58,34 @@ async def async_setup_entry(
         hass, entry, implementation
     )
 
+    try:
+        await session.async_ensure_token_valid()
+    except (ConfigEntryAuthFailed, ConfigEntryNotReady):
+        raise
+    except aiohttp.ClientResponseError as err:
+        if 400 <= err.status < 500 and err.status != 429:
+            raise ConfigEntryAuthFailed(
+                f"TickTick OAuth2 token validation failed ({err.status})"
+            ) from err
+        raise ConfigEntryNotReady(
+            f"Temporary error refreshing TickTick OAuth2 token ({err.status})"
+        ) from err
+    except (aiohttp.ClientError, TimeoutError) as err:
+        raise ConfigEntryNotReady(
+            f"Network error refreshing TickTick OAuth2 token: {err}"
+        ) from err
+
     api_client = TickTickApiClient(hass, session)
     coordinator = TickTickDataUpdateCoordinator(hass, entry, api_client)
 
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
 
-    _async_register_services(hass)
+    if not HAS_OPTIONS_FLOW_WITH_RELOAD:
+        entry.async_on_unload(
+            entry.add_update_listener(_async_update_listener)
+        )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -136,13 +95,4 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: TickTickConfigEntry
 ) -> bool:
     """Unload a config entry."""
-    if unload_ok := await hass.config_entries.async_unload_platforms(
-        entry, PLATFORMS
-    ):
-        domain_data = hass.data.get(DOMAIN, {})
-        domain_data.pop(entry.entry_id, None)
-        if not domain_data and hass.services.has_service(
-            DOMAIN, SERVICE_HABIT_CHECKIN
-        ):
-            hass.services.async_remove(DOMAIN, SERVICE_HABIT_CHECKIN)
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

@@ -6,13 +6,11 @@ from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import TickTickConfigEntry
-from .const import DOMAIN
 from .coordinator import TickTickDataUpdateCoordinator
+from .entity import TickTickHabitEntity
 
 
 def _is_quantifiable_habit(habit_info: dict[str, Any]) -> bool:
@@ -62,13 +60,10 @@ async def async_setup_entry(
     )
 
 
-class TickTickHabitNumber(
-    CoordinatorEntity[TickTickDataUpdateCoordinator], NumberEntity
-):
+class TickTickHabitNumber(TickTickHabitEntity, NumberEntity):
     """Number entity representing today's progress or time for a TickTick Habit."""
 
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:counter"
+    _attr_translation_key = "habit_progress"
     _attr_mode = NumberMode.BOX
 
     def __init__(
@@ -79,27 +74,8 @@ class TickTickHabitNumber(
         entry_id: str,
     ) -> None:
         """Initialize the TickTick Habit number entity."""
-        super().__init__(coordinator)
-        self._habit_id = habit_id
-        habit_name = habit_info.get("habit", {}).get("name", habit_id)
-        self._attr_name = f"Habit Progress: {habit_name}"
+        super().__init__(coordinator, habit_info, habit_id, entry_id)
         self._attr_unique_id = f"ticktick_habit_number_{habit_id}_{entry_id}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry_id)},
-            name="TickTick",
-            manufacturer="TickTick",
-            model="API Integration",
-        )
-
-    @property
-    def _habit_info(self) -> dict[str, Any]:
-        """Return current habit info from the coordinator."""
-        return self.coordinator.habits.get(self._habit_id, {})
-
-    @property
-    def available(self) -> bool:
-        """Return True if entity is available."""
-        return super().available and self._habit_id in self.coordinator.habits
 
     @property
     def native_value(self) -> float:
