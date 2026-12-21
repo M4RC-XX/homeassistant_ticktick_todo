@@ -64,7 +64,7 @@ def parse_due_date(
             return None
 
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+        parsed = parsed.replace(tzinfo=datetime.UTC)
 
     if task.get("isAllDay"):
         tz_name = task.get("timeZone")

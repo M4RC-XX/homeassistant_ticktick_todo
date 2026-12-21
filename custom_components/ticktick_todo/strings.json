@@ -101,25 +101,25 @@
       "message": "Specify either 'value' or 'add_value', not both."
     },
     "invalid_habit_entity": {
-      "message": "Entity '{entity_id}' is not a valid TickTick Habit entity."
+      "message": "Entity {entity_id} is not a valid TickTick Habit entity."
     },
     "missing_habit_target": {
       "message": "Please select a TickTick Habit target entity or specify 'habit_id'."
     },
     "habit_not_found": {
-      "message": "TickTick habit '{habit}' was not found (use the exact habit name or ID)."
+      "message": "TickTick habit {habit} was not found (use the exact habit name or ID)."
     },
     "habit_checkin_failed": {
-      "message": "Failed to check in TickTick habit '{habit}': {error}"
+      "message": "Failed to check in TickTick habit {habit}: {error}"
     },
     "missing_task_uid": {
       "message": "Cannot update a TickTick task without a UID."
     },
     "task_create_failed": {
-      "message": "Failed to create TickTick task '{summary}': {error}"
+      "message": "Failed to create TickTick task {summary}: {error}"
     },
     "task_update_failed": {
-      "message": "Failed to update TickTick task '{summary}': {error}"
+      "message": "Failed to update TickTick task {summary}: {error}"
     },
     "task_delete_failed": {
       "message": "Failed to delete TickTick task(s): {error}"

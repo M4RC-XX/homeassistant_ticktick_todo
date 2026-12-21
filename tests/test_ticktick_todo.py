@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import datetime
-from enum import IntFlag, StrEnum
 import json
-from pathlib import Path
 import sys
 import types
 import unittest
+from dataclasses import dataclass
+from enum import IntFlag, StrEnum
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 INTEGRATION_DIR = REPO_ROOT / "custom_components" / "ticktick_todo"
@@ -114,7 +114,7 @@ def _install_ha_stubs() -> None:
     # homeassistant.util.dt
     util_mod = types.ModuleType("homeassistant.util")
     dt_mod = types.ModuleType("homeassistant.util.dt")
-    dt_mod.DEFAULT_TIME_ZONE = datetime.timezone.utc
+    dt_mod.DEFAULT_TIME_ZONE = datetime.UTC
 
     def _parse_datetime(value: str) -> datetime.datetime | None:
         try:
@@ -124,15 +124,15 @@ def _install_ha_stubs() -> None:
 
     def _as_utc(value: datetime.datetime) -> datetime.datetime:
         if value.tzinfo is None:
-            return value.replace(tzinfo=datetime.timezone.utc)
-        return value.astimezone(datetime.timezone.utc)
+            return value.replace(tzinfo=datetime.UTC)
+        return value.astimezone(datetime.UTC)
 
     def _as_local(value: datetime.datetime) -> datetime.datetime:
         return value.astimezone(dt_mod.DEFAULT_TIME_ZONE)
 
     def _get_time_zone(tz_name: str) -> datetime.tzinfo | None:
         if tz_name == "UTC":
-            return datetime.timezone.utc
+            return datetime.UTC
         if tz_name == "Europe/Berlin":
             return datetime.timezone(datetime.timedelta(hours=1))
         return None
@@ -148,7 +148,7 @@ def _install_ha_stubs() -> None:
     dt_mod.get_time_zone = _get_time_zone
     dt_mod.start_of_local_day = _start_of_local_day
     dt_mod.now = lambda: datetime.datetime.now(dt_mod.DEFAULT_TIME_ZONE)
-    dt_mod.utcnow = lambda: datetime.datetime.now(datetime.timezone.utc)
+    dt_mod.utcnow = lambda: datetime.datetime.now(datetime.UTC)
     util_mod.dt = dt_mod
     sys.modules["homeassistant.util"] = util_mod
     sys.modules["homeassistant.util.dt"] = dt_mod
@@ -271,21 +271,22 @@ _install_ha_stubs()
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from homeassistant.components.todo import TodoItem  # noqa: E402
-from custom_components.ticktick_todo.api import parse_retry_after  # noqa: E402
-from custom_components.ticktick_todo.config_flow import (  # noqa: E402
+from homeassistant.components.todo import TodoItem
+
+from custom_components.ticktick_todo.api import parse_retry_after
+from custom_components.ticktick_todo.config_flow import (
     _extract_account_unique_id,
 )
-from custom_components.ticktick_todo.const import (  # noqa: E402
+from custom_components.ticktick_todo.const import (
     DEFAULT_ENABLE_HABITS,
     DEFAULT_RETRY_AFTER_SECONDS,
     DEFAULT_UPDATE_INTERVAL_SECONDS,
 )
-from custom_components.ticktick_todo.coordinator import (  # noqa: E402
+from custom_components.ticktick_todo.coordinator import (
     extract_checkin_for_stamp,
 )
-from custom_components.ticktick_todo.diagnostics import TO_REDACT  # noqa: E402
-from custom_components.ticktick_todo.todo import (  # noqa: E402
+from custom_components.ticktick_todo.diagnostics import TO_REDACT
+from custom_components.ticktick_todo.todo import (
     build_task_payload,
     due_values_equal,
     parse_due_date,
@@ -311,7 +312,7 @@ class TestApiHelpers(unittest.TestCase):
         )
 
     def test_parse_retry_after_http_date(self) -> None:
-        future = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        future = datetime.datetime.now(datetime.UTC) + datetime.timedelta(
             seconds=90
         )
         http_date = future.strftime("%a, %d %b %Y %H:%M:%S GMT")
@@ -376,7 +377,7 @@ class TestTodoHelpers(unittest.TestCase):
     def test_due_values_equal_handles_date_vs_datetime_and_tz(self) -> None:
         d = datetime.date(2026, 12, 21)
         dt_utc = datetime.datetime(
-            2026, 12, 21, 10, 0, tzinfo=datetime.timezone.utc
+            2026, 12, 21, 10, 0, tzinfo=datetime.UTC
         )
         dt_plus2 = datetime.datetime(
             2026,
@@ -411,7 +412,7 @@ class TestTodoHelpers(unittest.TestCase):
             uid="t1",
             summary="Renamed",
             due=datetime.datetime(
-                2026, 12, 21, 10, 0, tzinfo=datetime.timezone.utc
+                2026, 12, 21, 10, 0, tzinfo=datetime.UTC
             ),
             description="New note",
         )

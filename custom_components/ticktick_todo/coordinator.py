@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
 import datetime
 import logging
+from dataclasses import dataclass, field
 from typing import Any, NoReturn
 
 from homeassistant.config_entries import ConfigEntry
@@ -333,9 +333,9 @@ class TickTickDataUpdateCoordinator(DataUpdateCoordinator[TickTickData]):
             _raise_update_failed(
                 str(err), retry_after=err.retry_after, cause=err
             )
-        except Exception as err:
+        except TickTickApiError as err:
             _raise_update_failed(
-                f"Unexpected error fetching TickTick data: {err}", cause=err
+                f"Error fetching TickTick data: {err}", cause=err
             )
 
         full_projects: dict[str, dict[str, Any]] = {}
@@ -472,7 +472,7 @@ class TickTickDataUpdateCoordinator(DataUpdateCoordinator[TickTickData]):
 
         status = (
             HABIT_CHECKIN_COMPLETED
-            if new_value >= goal and goal > 0
+            if new_value >= goal > 0
             else 0
         )
         now_iso = dt_util.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000+0000")

@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import datetime
-from email.utils import parsedate_to_datetime
 import json
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 import aiohttp
-
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_entry_oauth2_flow
@@ -59,9 +58,9 @@ def parse_retry_after(header_value: str | None) -> float:
     try:
         target_dt = parsedate_to_datetime(cleaned)
         if target_dt.tzinfo is None:
-            target_dt = target_dt.replace(tzinfo=datetime.timezone.utc)
+            target_dt = target_dt.replace(tzinfo=datetime.UTC)
         delta = (
-            target_dt - datetime.datetime.now(datetime.timezone.utc)
+            target_dt - datetime.datetime.now(datetime.UTC)
         ).total_seconds()
         if delta > 0:
             return min(delta, _MAX_RETRY_AFTER_SECONDS)
@@ -134,47 +133,50 @@ class TickTickApiClient:
         url = f"{API_BASE_URL}{endpoint}"
 
         try:
-            async with self._semaphore, asyncio.timeout(REQUEST_TIMEOUT):
-                async with client.request(
+            async with (
+                self._semaphore,
+                asyncio.timeout(REQUEST_TIMEOUT),
+                client.request(
                     method,
                     url,
                     headers=headers,
                     json=json_data,
                     params=params,
-                ) as resp:
-                    if resp.status == 401:
-                        raise ConfigEntryAuthFailed(
-                            "TickTick authentication failed (401)"
-                        )
-                    if resp.status == 403:
-                        raise TickTickForbiddenError(
-                            f"TickTick API denied access to {method} {endpoint} (403)"
-                        )
-                    if resp.status == 429:
-                        retry_after = parse_retry_after(
-                            resp.headers.get("Retry-After")
-                        )
-                        raise TickTickRateLimitError(
-                            f"TickTick API rate limit exceeded on {method} {endpoint}",
-                            retry_after=retry_after,
-                        )
-                    if resp.status not in (200, 201, 204):
-                        body = (await resp.text())[:_MAX_ERROR_BODY_LENGTH]
-                        raise TickTickApiError(
-                            f"TickTick API request {method} {endpoint} failed with status {resp.status}: {body}"
-                        )
-                    if resp.status == 204 or resp.content_length == 0:
-                        return None
-                    # Some TickTick endpoints (like /complete or DELETE) return empty bodies with 200 OK
-                    text = await resp.text()
-                    if not text.strip():
-                        return None
-                    try:
-                        return json.loads(text)
-                    except json.JSONDecodeError as err:
-                        raise TickTickApiError(
-                            f"Invalid JSON response from TickTick API ({method} {endpoint})"
-                        ) from err
+                ) as resp,
+            ):
+                if resp.status == 401:
+                    raise ConfigEntryAuthFailed(
+                        "TickTick authentication failed (401)"
+                    )
+                if resp.status == 403:
+                    raise TickTickForbiddenError(
+                        f"TickTick API denied access to {method} {endpoint} (403)"
+                    )
+                if resp.status == 429:
+                    retry_after = parse_retry_after(
+                        resp.headers.get("Retry-After")
+                    )
+                    raise TickTickRateLimitError(
+                        f"TickTick API rate limit exceeded on {method} {endpoint}",
+                        retry_after=retry_after,
+                    )
+                if resp.status not in (200, 201, 204):
+                    body = (await resp.text())[:_MAX_ERROR_BODY_LENGTH]
+                    raise TickTickApiError(
+                        f"TickTick API request {method} {endpoint} failed with status {resp.status}: {body}"
+                    )
+                if resp.status == 204 or resp.content_length == 0:
+                    return None
+                # Some TickTick endpoints (like /complete or DELETE) return empty bodies with 200 OK
+                text = await resp.text()
+                if not text.strip():
+                    return None
+                try:
+                    return json.loads(text)
+                except json.JSONDecodeError as err:
+                    raise TickTickApiError(
+                        f"Invalid JSON response from TickTick API ({method} {endpoint})"
+                    ) from err
         except (ConfigEntryAuthFailed, ConfigEntryNotReady, TickTickApiError):
             raise
         except (aiohttp.ClientError, TimeoutError) as err:
